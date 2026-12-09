@@ -33,3 +33,7 @@ Thumbs.db
 
 # Skills de agente instaladas pelo Streamlit
 .agents/
+
+# Projeto Rastro Cognitivo (versionado em repositórios dedicados: extensão e site)
+projeto_rastro_cognitivo/
+projeto rastro cognitivo/
