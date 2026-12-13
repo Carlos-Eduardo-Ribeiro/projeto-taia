@@ -1,0 +1,96 @@
+{
+  "experimento": "Arena Dialética: IA e Desigualdade Social",
+  "tema_central": "A expansão da Inteligência Artificial até 2035 tende a reduzir a desigualdade social pela democratização (Utopia) ou a aprofundá-la pela concentração de capital e exclusão algorítmica (Distopia)?",
+  "arquitetura": "multi_provider_dialectic",
+  "started_utc": "2026-12-13T05:01:00+00:00",
+  "total_wall_time_s": 89.8,
+  "rodadas": 2,
+  "empresas_distintas": [
+    "Anthropic",
+    "Google",
+    "Orquestrador Determinístico (APIs Públicas Abertas)"
+  ],
+  "provedores_distintos": {
+    "moderador": "deterministic_grounding (World Bank + Wikipedia PT + IBGE/Cetic.br + FMI)",
+    "utopico": "Google — Gemini 4 Neon (High)",
+    "distopico": "Anthropic — Claude Sonnet 5.5 (Thinking + Busca Web)"
+  },
+  "total_turns": 6,
+  "search_queries_executed": 4,
+  "search_results_collected": 10,
+  "thinking_turns_with_trace": 4,
+  "turns": [
+    {
+      "turn_label": "Rodada 1 — Abertura do Moderador (Aegis)",
+      "agent_id": "aegis",
+      "company": "Orquestrador Determinístico (APIs Públicas Abertas)",
+      "provider": "deterministic_grounding",
+      "model": "Orquestrador Determinístico + Busca Web (World Bank / Wikipedia / IBGE / FMI)",
+      "temperature": 0.0,
+      "reasoning_enabled": true,
+      "thinking_words": 89,
+      "response_words": 140,
+      "latency_s": 4.65
+    },
+    {
+      "turn_label": "Rodada 1 — Tese Utópica (Aurora)",
+      "agent_id": "aurora",
+      "company": "Google",
+      "provider": "google",
+      "model": "Google Gemini 4 Neon (High)",
+      "temperature": 0.75,
+      "reasoning_enabled": false,
+      "thinking_words": 0,
+      "response_words": 229,
+      "latency_s": 32.0
+    },
+    {
+      "turn_label": "Rodada 1 — Refutação Distópica com Thinking (Orion)",
+      "agent_id": "orion",
+      "company": "Anthropic",
+      "provider": "anthropic",
+      "model": "Anthropic Claude Sonnet 5.5",
+      "temperature": 0.2,
+      "reasoning_enabled": true,
+      "thinking_words": 119,
+      "response_words": 230,
+      "latency_s": 12.0
+    },
+    {
+      "turn_label": "Rodada 2 — Réplica Utópica (Aurora)",
+      "agent_id": "aurora",
+      "company": "Google",
+      "provider": "google",
+      "model": "Google Gemini 4 Neon (High)",
+      "temperature": 0.75,
+      "reasoning_enabled": false,
+      "thinking_words": 0,
+      "response_words": 225,
+      "latency_s": 28.0
+    },
+    {
+      "turn_label": "Rodada 2 — Tréplica Distópica com Thinking (Orion)",
+      "agent_id": "orion",
+      "company": "Anthropic",
+      "provider": "anthropic",
+      "model": "Anthropic Claude Sonnet 5.5",
+      "temperature": 0.2,
+      "reasoning_enabled": true,
+      "thinking_words": 136,
+      "response_words": 234,
+      "latency_s": 12.0
+    },
+    {
+      "turn_label": "Síntese Final do Moderador (Aegis)",
+      "agent_id": "aegis",
+      "company": "Orquestrador Determinístico (APIs Públicas Abertas)",
+      "provider": "deterministic_grounding",
+      "model": "Orquestrador Determinístico + Busca Web (World Bank / Wikipedia / IBGE / FMI)",
+      "temperature": 0.0,
+      "reasoning_enabled": true,
+      "thinking_words": 131,
+      "response_words": 428,
+      "latency_s": 1.15
+    }
+  ]
+}
