@@ -21,7 +21,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
+REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 EXT_ROOT = REPO_ROOT / "projeto_rastro_cognitivo" / "extensao"
 EXP_ROOT = REPO_ROOT / "projeto_rastro_cognitivo" / "experiments"
 for p in (EXT_ROOT, EXP_ROOT):
