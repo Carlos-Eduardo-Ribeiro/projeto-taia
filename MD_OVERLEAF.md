@@ -107,5 +107,6 @@ mudarem (novas métricas, figuras, texto), repetir os passos 1–4 — **editand
 |---|---|---|---|
 | `artigo_mlp_do_zero.tex` | Projeto 1 — MLP do Zero | `projeto_1_mlp_do_zero/figs/` (fig_curvas, fig_grafo, fig_comparativo) | Primeiro artigo publicado |
 | `artigo_ae_do_zero.tex` | Projeto 2 — AE/Detecção de Anomalias | `projeto_2_ae_anomalias/figs/` (curvas_treino, curvas_roc, scores_distribuicao, reconstrucoes, score_amostras, latente_pca, treino_modificado) | Requer pacote `cite`; 8 páginas validado localmente |
+| `artigo_rastro_cognitivo.tex` | VA2 — Rastro Cognitivo (Edge AI Edition) | `projeto_rastro_cognitivo/figs/` (arquitetura_rastro, e1_ablacao_comparativo, e2_reducao_erros) | Template LNCS (AIED); 18 referências conferidas; auditado |
 
 > Ao adicionar um novo projeto com artigo, incluir nova linha nesta tabela.
