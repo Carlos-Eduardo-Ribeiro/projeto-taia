@@ -20,7 +20,7 @@ import av
 import numpy as np
 import psutil
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
+REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 EXT_ROOT = REPO_ROOT / "projeto_rastro_cognitivo" / "extensao"
 if str(EXT_ROOT) not in sys.path:
     sys.path.insert(0, str(EXT_ROOT))
