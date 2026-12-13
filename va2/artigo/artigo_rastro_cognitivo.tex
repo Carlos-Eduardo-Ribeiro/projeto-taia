@@ -1,0 +1,355 @@
+% =====================================================================
+% ARTIGO CIENTÍFICO — Rastro Cognitivo (Edge AI Edition)
+% Veículo alvo: AIED — International Conference on Artificial Intelligence
+% in Education (Springer LNCS) — versão da disciplina em português
+% =====================================================================
+\documentclass[runningheads]{template_llncs/llncs}
+%
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[brazil]{babel}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{cite}
+\usepackage[hidelinks]{hyperref}
+%
+\begin{document}
+%
+\title{Rastro Cognitivo (Edge AI Edition): Auditoria Não-Intrusiva de Compreensão Estrutural de Código na IDE por Voz, AST e Modelos Locais}
+%
+\titlerunning{Rastro Cognitivo: Auditoria Local de Código por Voz e AST}
+%
+\author{Carlos Eduardo Ribeiro\inst{1}}
+%
+\authorrunning{C. E. Ribeiro}
+%
+\institute{Universidade Federal Rural de Pernambuco (UFRPE) --- Disciplina de Tópicos Avançados em Inteligência Artificial (AI4Good)\\
+\email{carlos.eduardo.rb18@gmail.com}}
+%
+\maketitle
+%
+\begin{abstract}
+A rápida adoção de assistentes generativos de código tem levado estudantes de programação a aceitar soluções prontas sem compreender a arquitetura subjacente, deixando docentes sem evidência de autoria cognitiva. Propomos o \textbf{Rastro Cognitivo (Edge AI Edition)}, uma extensão de Visual Studio Code que opera integralmente em máquina local: uma regra determinística extrai a Árvore de Sintaxe Abstrata (AST) ao salvar ou colar blocos estruturais ($< 1$~ms) e emite um alerta não-intrusivo, sem travar o editor; caso o aluno aceite justificar por voz, o áudio é transcrito na memória RAM via \emph{faster-whisper small} (\texttt{int8}) e zerado imediatamente, enquanto o \emph{Qwen2.5-Coder 1.5B} local (protegido por um \emph{Context Gate} determinístico) avalia o alinhamento técnico entre fala e AST em \emph{background}, enviando ao painel do professor apenas métricas sanitizadas e taxa de evasão. Avaliamos o sistema em notebook de 7,78~GB de RAM sem GPU e em experimentos controlados (E1) comparados a ablação sem AST e regras Regex, além de validar matematicamente o protocolo intra-sujeito E2 em simulação pré-CEP. Na máquina real, duas execuções consecutivas sobre áudio de 13,7~s consumiram 29,76~s a frio e 8,48~s aquecida, com pico combinado de 2,32~GB de RAM a custo zero de nuvem; no benchmark determinístico ($N = 30$), o pipeline completo atingiu 100\% de acurácia contra 86,7\% sem AST (26,7\% de falsos positivos) e 63,3\% com Regex (33,3\% de falsos negativos), mas o teste pequeno com o Qwen 1.5B real ($N = 6$) ficou inconclusivo (83,3\%, IC 95\% [43,6\%--97,0\%]) ao expor falso positivo em desalinhamento estrutural e falha em cascata (0/100) sob ruído de laboratório a $-7$~dB. Concluímos que a auditoria local por voz e AST é computacionalmente viável em hardware acadêmico comum, mas exige travas de qualidade acústica e validação ampliada ($N = 70$) antes de estudos com turmas reais pós-CEP.
+
+\keywords{Educação em Computação \and Edge AI \and Árvore de Sintaxe Abstrata \and Reconhecimento de Fala Local \and Autoria Cognitiva}
+\end{abstract}
+%
+% =====================================================================
+\section{Introdução}
+% =====================================================================
+
+A integração de modelos generativos ao fluxo de desenvolvimento alterou rapidamente a prática de programação: segundo o levantamento anual do Stack Overflow de 2024, 76\% dos desenvolvedores em geral já utilizam (62\%) ou planejam utilizar ferramentas de Inteligência Artificial no processo de codificação~\cite{stackoverflow2024ai}. Em disciplinas introdutórias e intermediárias de computação, porém, essa agilidade vem acompanhada de um risco pedagógico documentado na literatura: estudantes aceitam sugestões geradas automaticamente com pouca ou nenhuma reflexão sobre a estrutura lógica do programa~\cite{wermelinger2023copilot, prather2023weird}. Como consequência, o código entregue compila e passa em testes funcionais básicos, mas o raciocínio arquitetural se perde, deixando o docente sem meios práticos para distinguir aprendizagem efetiva de delegação cega.
+
+As soluções atualmente disponíveis para mitigar esse problema falham em ao menos um eixo operacional ou pedagógico. Extensões baseadas em questionários textuais dentro da IDE, como o \emph{Codswallop}~\cite{codswallop2025}, travam o editor após colagens longas e consultam modelos proprietários em nuvem (Claude), mas podem ser contornadas rapidamente copiando a pergunta de volta para um chatbot externo. Plataformas de exame oral automatizado, como o \emph{Viva}~\cite{viva2025}, exploram a voz para dificultar fraudes textuais, porém operam apenas após a entrega final do trabalho e dependem de APIs externas pagas. De modo semelhante, verificações em \emph{pull requests} como o \emph{comprehension-gate}~\cite{comprehensiongate2025} restringem-se a respostas escritas fora do momento de construção, enquanto detectores estatísticos punitivos transformam o ensino em uma corrida de ``polícia e ladrão''~\cite{prather2023robots}.
+
+Neste trabalho, propomos o \textbf{Rastro Cognitivo (Edge AI Edition)}, uma extensão de Visual Studio Code (versão \texttt{v2.1.0}) que combina análise determinística de Árvore de Sintaxe Abstrata (AST), justificativa oral e inferência 100\% local. Nossa proposta abandona deliberadamente duas escolhas óbvias presentes nos competidores: (i) \emph{abandonamos o bloqueio punitivo da IDE}, substituindo-o por um alerta não-intrusivo executado em \emph{background} acoplado ao registro da taxa de evasão para o docente; e (ii) \emph{abandonamos APIs de nuvem pagas}, priorizando execução local em memória RAM (\emph{faster-whisper} + \emph{Qwen2.5-Coder 1.5B}) não apenas pelo custo zero, mas para assegurar privacidade (LGPD) e operação offline em laboratórios universitários sem enviar áudio nem código-fonte a terceiros.
+
+As contribuições deste artigo são duas, cada qual vinculada a um eixo experimental:
+\begin{enumerate}
+    \item \textbf{Arquitetura Edge AI não-intrusiva ancorada na AST (Experimento E1):} um pipeline executável em CPU comum (8~GB de RAM) que separa detecção determinística de mudanças estruturais ($< 1$~ms), captura vocal efêmera em RAM, \emph{Context Gate} obrigatório e avaliação semântica local em \emph{background}, medido em custo computacional real, ablações e análise de falhas sob ruído.
+    \item \textbf{Protocolo de auditoria preventiva com métrica de evasão (Protocolo E2):} um desenho experimental intra-sujeito em quadrado latino, acompanhado de simulação pré-CEP e especificação ética sob a Resolução CNS 510/2016, estruturado para avaliar se a verbalização guiada pela AST reduz erros estruturais repetidos sem travar o ambiente de programação.
+\end{enumerate}
+
+% =====================================================================
+\section{Trabalhos Relacionados}
+% =====================================================================
+
+Organizamos os dez artigos da literatura levantados no catálogo comparativo em três abordagens complementares, contrastando avanços e concessões da nossa proposta.
+
+\subsection{IA Generativa no Ensino de Programação e Alienação Cognitiva}
+Estudos recentes mostram que assistentes generativos alteram substancialmente a resolução de tarefas introdutórias. Wermelinger~\cite{wermelinger2023copilot} conduziu uma avaliação sistemática (realizada pelo próprio autor, sem estudantes) demonstrando que o GitHub Copilot resolve problemas CS1 com facilidade, mas gera soluções que demandam leitura crítica e verificação. Em estudo observacional com novatos na IDE, Prather et al.~\cite{prather2023weird} documentaram padrões de confiança cega (viés de automação), enquanto o relatório de grupo de trabalho de Prather et al.~\cite{prather2023robots} argumenta que políticas puramente proibitivas tendem a falhar, exigindo novas práticas avaliativas. Em sala de aula, Puryear e Sprint~\cite{puryear2022classroom} relataram ganhos de produtividade acompanhados de receio de dependência excessiva; em avaliações controladas com ChatGPT, Andleeb et al.~\cite{andleeb2025chatgpt} observaram melhora na qualidade do código entregue com efeito misto na aprendizagem conceitual, e Suh et al.~\cite{suh2025programming} mostraram que iniciantes sem orientação estruturada não obtêm ganhos equivalentes de aprendizagem; já McNichols et al.~\cite{mcnichols2026studychat}, com o conjunto \emph{StudyChat}, analisaram atos de diálogo de estudantes com o ChatGPT em uma disciplina de IA e sua relação com o desempenho acadêmico em provas.
+
+\emph{Diferença e concessão:} enquanto esses sete estudos diagnosticam o fenômeno ou analisam diálogos textuais passivos, nossa proposta atua preventivamente dentro da IDE exigindo verbalização estrutural local. Como concessão explícita, a maioria desses trabalhos (Prather et al.~\cite{prather2023weird}, Puryear e Sprint~\cite{puryear2022classroom}, Andleeb et al.~\cite{andleeb2025chatgpt}, Suh et al.~\cite{suh2025programming} e McNichols et al.~\cite{mcnichols2026studychat}) envolveu estudantes reais em sala de aula, ao passo que nosso trabalho validou até o momento o motor técnico (E1) e simulou o protocolo pedagógico (E2), aguardando aprovação do Comitê de Ética para coleta humana.
+
+\subsection{Equivalência Linguagem Natural--Código e Correção por LLM}
+Na interface entre engenharia de software e processamento de linguagem natural, Eghbali et al.~\cite{eghbali2026nlse} propuseram a abordagem \emph{Documentary} para gerar e verificar equivalência semântica entre documentação em linguagem natural e implementações de código, demonstrando o potencial de validação automatizada por LLMs. No domínio educacional, Cong et al.~\cite{cong2026grading} modelaram a habilidade de correção de LLMs e a dificuldade de respostas curtas via Teoria de Resposta ao Item (IRT) para ir além de acurácia agregada. Em paralelo, Edwards~\cite{edwards2004reflection} já havia demonstrado em educação em computação que introduzir fricção reflexiva dentro da IDE desloca estudantes da tentativa e erro para a reflexão em ação.
+
+\emph{Diferença e concessão:} diferentemente de Eghbali et al.~\cite{eghbali2026nlse} (voltados à geração e manutenção de documentação de software), acoplamos a verificação semântica ao momento de edição do aluno via voz e AST local. Duas concessões são explícitas: (i) ao trocar modelos grandes de nuvem por um modelo local de 1,5B de parâmetros em CPU, perdemos robustez linguística em português e ficamos mais suscetíveis a falsos positivos sutis; e (ii) embora nos inspiremos na separação rigorosa de erros de correção de Cong et al.~\cite{cong2026grading}, nossa avaliação atual usa taxas binárias (FN/FP com IC de Wilson) e ainda não modela dificuldade de itens via IRT.
+
+\subsection{Interfaces de Voz Integradas a Ambientes de Programação}
+O uso de reconhecimento de fala em IDEs foi explorado principalmente sob a ótica de acessibilidade. Rosenblatt~\cite{rosenblatt2017vocalide}, em trabalho curto (resumo estendido / \emph{Student Research Competition} na ASSETS), apresentou o \emph{VocalIDE} para permitir edição de código ditada por voz, e Nowrin et al.~\cite{nowrin2022speech} investigaram como programadores com deficiência motora utilizam reconhecimento de fala no dia a dia, documentando tanto a viabilidade técnica quanto os desafios práticos de vocabulário técnico e ruído no reconhecimento.
+
+\emph{Diferença e concessão:} nossa abordagem redireciona a captura vocal na IDE do ditado de sintaxe para a auditoria de compreensão arquitetural, injetando termos da AST no prompt do reconhecedor. Como concessão, os estudos de acessibilidade avaliaram programadores reais em sessões prolongadas, enquanto nossos testes acústicos até aqui empregaram gravações do autor sob ruído controlado.
+
+\begin{table}[ht]
+\centering
+\caption{Comparação entre ferramentas, estudos mais próximos e o Rastro Cognitivo (\checkmark~faz; $\times$~não faz; ?~sem evidência aberta). Inclui eixos em que a proposta perde (não gera código/documentação pronta e ainda não possui estudo em turma real).}
+\label{tab:comparativa}
+\scriptsize
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\textbf{Trabalho / Ferramenta} & \textbf{Voz} & \textbf{Auditoria} & \textbf{100\% Local} & \textbf{Anti-fraude} & \textbf{Gera código} & \textbf{Estudo com} \\
+ & \textbf{(oral)} & \textbf{na IDE} & \textbf{(Edge AI)} & \textbf{Ctrl+V texto} & \textbf{ou doc.} & \textbf{turma real} \\
+\midrule
+Viva~\cite{viva2025} & \checkmark & $\times$ & $\times$ & \checkmark & $\times$ & ? \\
+Codswallop~\cite{codswallop2025} & $\times$ & \checkmark & $\times$ & $\times$ & $\times$ & ? \\
+comprehension-gate~\cite{comprehensiongate2025} & $\times$ & $\times$ & $\times$ & $\times$ & $\times$ & ? \\
+Wermelinger (2023)~\cite{wermelinger2023copilot} & $\times$ & $\times$ & $\times$ & $\times$ & \checkmark & $\times$ \\
+Prather et al. (2023)~\cite{prather2023weird} & $\times$ & $\times$ & $\times$ & $\times$ & \checkmark & \checkmark \\
+Eghbali et al. (2026)~\cite{eghbali2026nlse} & $\times$ & $\times$ & ? & $\times$ & \checkmark & $\times$ \\
+\textbf{Rastro Cognitivo (nosso)} & \textbf{\checkmark} & \textbf{\checkmark} & \textbf{\checkmark} & \textbf{\checkmark} & $\boldsymbol{\times}$ & $\boldsymbol{\times}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =====================================================================
+\section{Método: Arquitetura Edge AI do Rastro Cognitivo}
+% =====================================================================
+
+\subsection{Visão Geral do Fluxo}
+A Figura~\ref{fig:arquitetura} ilustra o fluxo completo em nove passos, distinguindo ações humanas, regras determinísticas e componentes de Inteligência Artificial local, bem como a fronteira de privacidade entre a máquina do estudante e o portal docente. Quando o estudante salva ou cola um bloco de código no Visual Studio Code (Passo~1), a extensão executa uma regra determinística que lê o diff e extrai a AST (Passo~2), filtrando alterações cosméticas ou arquivos de configuração (Passo~3). Apenas diante de uma mudança estrutural vital a IDE exibe um alerta não-intrusivo na barra lateral sem travar o editor (Passo~4). Se o estudante ignora o alerta, o evento é contabilizado como \emph{evasão} (Passo~8); se aceita justificar, o microfone grava diretamente na memória RAM, o \emph{faster-whisper} transcreve localmente e zera o buffer de áudio imediatamente (Passo~5). Em seguida, o \emph{Context Gate} empacota obrigatoriamente a AST, a transcrição e a rubrica de quatro dimensões (Passo~6) para avaliação pelo \emph{Qwen2.5-Coder 1.5B} em thread de \emph{background} (Passo~7). O veredito e o histórico somente leitura são exibidos na IDE e apenas métricas pseudonimizadas e sanitizadas sobem ao painel do professor (Passos~8 e~9).
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{projeto_rastro_cognitivo/figs/arquitetura_rastro.png}
+\caption{Arquitetura Edge AI de nove passos do Rastro Cognitivo, separando fronteira local RAM-only (PC do aluno) e métricas sanitizadas no portal web do professor.}
+\label{fig:arquitetura}
+\end{figure}
+
+A Tabela~\ref{tab:componentes} consolida entradas, saídas, local de execução e custos de cada componente, diferenciando valores \textbf{medidos} em hardware real e \textbf{estimados}; as subseções seguintes detalham cada componente individualmente.
+
+\begin{table}[ht]
+\centering
+\caption{Componentes do pipeline no padrão entrada $\to$ processamento $\to$ saída, distinguindo custo medido e estimado (Acer Aspire 5, CPU 4c/8t, 7,78~GB RAM).}
+\label{tab:componentes}
+\scriptsize
+\begin{tabular}{@{}p{2.0cm}p{2.0cm}p{2.4cm}p{1.9cm}p{1.4cm}p{2.3cm}@{}}
+\toprule
+\textbf{Componente} & \textbf{Recebe} & \textbf{Faz, com} & \textbf{Produz} & \textbf{Onde roda} & \textbf{Custo (med./est.)} \\
+\midrule
+Analisador AST (\texttt{ast\_analyzer}) & Diff / código salvo (.py, .js, .java) & Parsing AST nativo e filtro de complexidade (regra) & Categoria AST, resumo e vocabulário & PC do aluno & R\$~0 · \textbf{medido}: 0,85~ms ($< 1$~s est.) \\
+Transcrição (\texttt{transcriber}) & Áudio em RAM (13,7~s) + termos AST & \emph{faster-whisper small} (\texttt{int8}) + zera buffer RAM & Texto transcrito e fluidez vocal & PC do aluno & R\$~0 · \textbf{medido}: 3,23--4,93~s · 0,85~GB RAM \\
+Context Gate + Avaliador (\texttt{evaluator}) & AST + transcrição + rubrica 4D & Bloqueio sem AST + \emph{Qwen2.5-Coder 1.5B} (Ollama/GGUF) & Veredito, nota 0--100, lacunas e feedback & PC do aluno (background) & R\$~0 · \textbf{medido}: 5,25~s aquec. (24,83~s frio) · 1,47~GB \\
+Orquestrador + Privacy Guard + Portal & Resultado do job / evento evasão & \texttt{ThreadPoolExecutor}, filtro LGPD, fila offline, Starlette/DB & Histórico local + painel docente sanitizado & PC $\to$ Railway & R\$~0 local ($< 100$~ms est.) · US\$~0--5/mês nuvem (\textbf{est.}) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Componente 1: Analisador AST e Filtro Determinístico}
+Recebe o código anterior e o código salvo/colado (\texttt{.py}, \texttt{.js}, \texttt{.ts}, \texttt{.java}) $\to$ executa análise determinística de AST (\texttt{src/core/ast\_analyzer.py}) filtrando comentários, arquivos de configuração e pequenas edições cosméticas $\to$ produz a categoria estrutural (e.g., \emph{Singleton}, recursão, concorrência, tratamento de exceções), o resumo da AST, o delta de complexidade e o vocabulário técnico de identificadores (\texttt{Database}, \texttt{\_instance}). Roda 100\% no PC do aluno a custo zero e latência \textbf{medida} de 0,85~ms.
+
+\subsection{Componente 2: Transcrição Local RAM-only}
+Recebe o fluxo de áudio capturado pelo microfone na memória RAM e o vocabulário extraído da AST $\to$ executa o \emph{faster-whisper small} (\texttt{int8} em CPU) via \texttt{src/core/transcriber.py} e sobrescreve com zeros o \texttt{bytearray} de áudio no bloco \texttt{finally} imediatamente após decodificar $\to$ produz o texto transcrito e indicadores não-punitivos de fluidez vocal (palavras por minuto e variância de pausas). Roda no PC do aluno a custo financeiro zero, tempo \textbf{medido} de 3,23~s aquecido (4,93~s a frio) para áudio de 13,7~s e pico \textbf{medido} de 0,85~GB de RAM.
+
+\subsection{Componente 3: Context Gate T4 e Avaliador Semântico}
+Recebe o resumo da AST, a transcrição e os indicadores de fluidez $\to$ aplica primeiro o \emph{Context Gate} determinístico em \texttt{src/core/evaluator.py} (bloqueando com \texttt{MISSING\_AST\_CONTEXT} qualquer chamada sem AST válida e pré-filtrando recusas ou desculpas genéricas explícitas) e, em seguida, consulta o \emph{Qwen2.5-Coder 1.5B} local (via Ollama ou \emph{llama.cpp} GGUF, \texttt{temperature=0.0}) com rubrica estruturada de quatro dimensões (\emph{alinhamento AST}, \emph{causalidade técnica}, \emph{coerência semântica} e \emph{fluidez}) $\to$ produz veredito binário (\texttt{Passar}/\texttt{Barrar}), nota 0--100, lacunas e feedback. Roda no PC do aluno em \emph{background} a custo zero, latência \textbf{medida} de 5,25~s aquecido (24,83~s no primeiro \emph{cold start}) e pico \textbf{medido} de 1,47~GB de RAM.
+
+\subsection{Componente 4: Orquestrador, Privacy Guard e Portal Web}
+Recebe os eventos concluídos de avaliação ou de alerta ignorado (\emph{evasão}) $\to$ o \texttt{src/core/orchestrator.py} gerencia a fila assíncrona em \texttt{ThreadPoolExecutor} (liberando a IDE imediatamente em $< 100$~ms, \textbf{estimado}), grava histórico local somente leitura em SQLite com pseudonimização SHA-256 e aplica duas camadas de \emph{Privacy Guard} (na extensão e na borda da API em nuvem) que bloqueiam qualquer envio de código-fonte, áudio ou transcrição crua $\to$ produz métricas sanitizadas sincronizadas via fila offline (\texttt{OfflineSyncQueue}) para o Portal Web docente (Starlette/PostgreSQL hospedado no Railway, exibindo grafo de lacunas, radar 4D e evasão, com custo \textbf{estimado} de US\$~0--5/mês no plano Hobby para uma turma piloto). Como contraste de arquitetura, a alternativa em nuvem descartada para inferência (OpenAI Whisper API + \texttt{gpt-4o-mini}, 80 justificativas/mês por aluno) foi \textbf{estimada} em $\sim$US\$~0,25/aluno/mês; optou-se pela execução local por privacidade e operação offline em laboratório.
+
+\subsection{Técnica Base, Modificações e Reprodutibilidade}
+A solução apoia-se em dois modelos abertos: o \emph{Whisper}~\cite{radford2023whisper} (\emph{faster-whisper small}, \texttt{int8}) e o \emph{Qwen2.5-Coder 1.5B}~\cite{hui2024qwen25coder}. Quatro modificações de engenharia foram introduzidas sobre o uso padrão: (1) \emph{monkey patch} de compatibilidade no \texttt{av.open} para Python 3.13; (2) condicionamento fixo sem retreinamento via injeção do vocabulário AST no \texttt{initial\_prompt} do Whisper; (3) limpeza imediata do buffer de áudio na RAM + \emph{Context Gate} determinístico; e (4) execução em \emph{background} com pré-aquecimento (\texttt{warmup\_async}).
+
+Os códigos da extensão (\texttt{v2.1.0}, pacote \texttt{ufrpe-taia.rastro-cognitivo}) e dos scripts experimentais estão nos repositórios \url{https://github.com/Carlos-Eduardo-Ribeiro/projeto-taia} e \url{https://github.com/Carlos-Eduardo-Ribeiro/rastro-cognitivo}. No motor da extensão, os parâmetros padrão (\texttt{ollama\_timeout\_s = 25.0}, porta local \texttt{127.0.0.1:8765}, limiares AST) ficam em \texttt{src/config.py}, enquanto a seleção dinâmica do perfil de hardware (\texttt{small}/\texttt{int8} + \texttt{qwen2.5-coder:1.5b} para 8~GB RAM) reside em \texttt{src/core/hardware\_profiler.py}; no protocolo experimental E1, \texttt{timeout\_s = 45.0} e o aquecimento prévio ficam definidos em \texttt{va2/sem3/rodar\_teste\_sem3.py}. Para reproduzir a medição de latência, pico de RAM e o caso de falha sob ruído ($-7$~dB) sobre o áudio real \texttt{va2/tec/explicacao.mp4}, executa-se:
+\begin{verbatim}
+python va2/sem2/medir_custo_e_falha_sem2.py
+# Saida observada (Acer Aspire 5, CPU 4c/8t, 7.78 GB RAM):
+# [Exec 1] audio 13.7 s | AST 0.85 ms | total 29.76 s (Whisper 4.93 s + LLM 24.83 s)
+#          | pico RAM 2.32 GB | Passar (99/100) | ollama:qwen2.5-coder:1.5b
+# [Exec 2] audio 13.7 s | AST 0.85 ms | total  8.48 s (Whisper 3.23 s + LLM  5.25 s)
+#          | pico RAM 2.32 GB | Passar (99/100) | ollama:qwen2.5-coder:1.5b
+# === CASO DE FALHA (RUIDO DE LABORATORIO -7 dB) ===
+# Veredito: Barrar (0/100) | Motivo: LOW_ALIGNMENT
+\end{verbatim}
+O protocolo comparativo E1 com IC 95\% de Wilson é reproduzido via \texttt{python va2/sem3/rodar\_teste\_sem3.py --modo pequeno}.
+
+% =====================================================================
+\section{Desenho dos Experimentos}
+% =====================================================================
+
+\subsection{Hipóteses Pré-Registradas e Limiares}
+A Tabela~\ref{tab:hipoteses} apresenta as hipóteses registradas antes da execução dos testes finais, seus critérios de refutação e os hashes de commit no repositório.
+
+\begin{table}[ht]
+\centering
+\caption{Hipóteses pré-registradas, critérios de refutação e rastreabilidade de commit.}
+\label{tab:hipoteses}
+\scriptsize
+\begin{tabular}{@{}p{0.9cm}p{4.3cm}p{4.3cm}p{2.3cm}@{}}
+\toprule
+\textbf{Exp.} & \textbf{Hipótese} & \textbf{Critério que derruba (ou inconclusivo)} & \textbf{Commit e escopo} \\
+\midrule
+E1 & O pacote AST + Context Gate + Qwen 1.5B local discrimina alinhamento técnico entre fala e código na IDE sem travar o fluxo. & FN $> 10\%$ ou FP $> 15\%$ (IC 95\% de Wilson inteiro acima do limiar) ou latência aquecida P95 $> 30$~s; IC cruzando o limiar $\to$ \emph{inconclusivo}. & \texttt{3403538} (06/11: FN/tempo) e \texttt{2132c6d} (12/12: pré-teste de $N=70$) \\
+E2 & O alerta reflexivo não-intrusivo por voz (com evasão reportada) reduz erros estruturais repetidos ao longo de 5 tarefas. & Redução de erros $\text{T1}\to\text{T5}$ inferior a 30 pontos percentuais acima da condição sem extensão (baseado em Edwards~\cite{edwards2004reflection}). & \texttt{3403538} (06/11: protocolo pré-CEP) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Receita, Dados, Linhas de Base e Ablações (E1 e E2)}
+\paragraph{Experimento E1 (Técnico).} A receita consiste em: (1) separar o conjunto de calibração do prompt (\texttt{C01--C05}) dos conjuntos de avaliação; (2) submeter exatamente os mesmos casos a todas as condições na mesma máquina com \texttt{temperature=0.0}; (3) comparar os vereditos ao gabarito binário pré-definido; e (4) computar Acurácia, FN, FP (com **intervalo de confiança de 95\% de Wilson**, que evita o intervalo ilusório $[0\%\text{--}0\%]$ em zero erros) e Mediana/P95 de latência. Até o momento foram executados: piloto inicial com Qwen real ($N = 4$, \texttt{va2/exp/piloto\_e1.py}), benchmark determinístico ($N = 30$, \texttt{run\_e1\_benchmark.py}) e teste pequeno real com Qwen 1.5B ($N = 6$, \texttt{va2/sem3/rodar\_teste\_sem3.py}, executado antes das Emendas 4 e 5, portanto com timeout de 25~s e Condição B ainda sem código bruto). O protocolo final ampliado (pré-registrado no commit \texttt{2132c6d}) prevê $N = 70$ casos novos ($35$ \emph{Passar}, incluindo $15$ áudios reais passados no \emph{faster-whisper small} sob ruído controlado, e $35$ \emph{Barrar}, entre enrolação e desalinhamento AST) com checagem de gabarito por segundo avaliador humano, comparando \textbf{Condição A} (AST + Context Gate + Qwen 1.5B), \textbf{Condição B} (rival local justo: mesmo Qwen 1.5B lendo o código-fonte bruto \texttt{raw\_code}, sem AST/Gate) e \textbf{Condição C} (piso determinístico Regex).
+
+\paragraph{Experimento E2 (Pedagógico --- Protocolo Pré-CEP).} A receita prevista segue desenho intra-sujeito em quadrado latino (\texttt{Sem Extensão} $\to$ \texttt{Com Rastro Cognitivo} e ordem inversa) com $N = 6\text{--}8$ estudantes realizando 5 tarefas de programação de dificuldade pareada (\texttt{T1--T5}), medindo redução de erros estruturais repetidos ($\text{T1}\to\text{T5}$), taxa de evasão (alertas ignorados) e tempo extra por tarefa. A linha de base é o ``jeito de hoje'' (codificação livre sem alerta reflexivo); o competidor comercial mais próximo (\emph{Codswallop}~\cite{codswallop2025}) não entra no piloto por exigir chave paga da API do Claude; e a ablação prevista remove o relatório de evolução do aluno para medir impacto na adesão voluntária.
+
+\subsection{Ética, Simulação e Emendas Datadas}
+Os testes técnicos de E1 executados até o momento não coletam dados de terceiros (utilizam apenas casos estruturados e gravações do próprio autor sob ruído controlado). Para E2 com humanos, foi elaborado o TCLE conforme a Resolução CNS~510/2016 e LGPD (\texttt{va2/exp/TCLE.md}), garantindo anonimização, exclusão definitiva e ausência de impacto na nota. Até a aprovação formal do Comitê de Ética em Pesquisa (CEP), \textbf{todos os resultados de E2 neste artigo são exclusivamente de simulação determinística pré-CEP} (\texttt{seed=42}). A Tabela~\ref{tab:emendas} registra todas as emendas datadas conforme o histórico real do repositório Git.
+
+\begin{table}[ht]
+\centering
+\caption{Registro datado de emendas metodológicas após o pré-registro inicial (datas extraídas do histórico Git).}
+\label{tab:emendas}
+\scriptsize
+\begin{tabular}{@{}p{1.2cm}p{1.6cm}p{1.4cm}p{7.4cm}@{}}
+\toprule
+\textbf{Emenda} & \textbf{Data} & \textbf{Commit} & \textbf{Mudança e justificativa} \\
+\midrule
+Emd.~1 & 2026-11-13 & \texttt{820ef2e} & Substituição do bloqueio da IDE por alerta não-intrusivo em \emph{background} + taxa de evasão (evita clima punitivo e congelamento de 8--29~s). \\
+Emd.~2 & 2026-11-13 & \texttt{e951529} & Criação do \emph{Context Gate} determinístico após o caso \texttt{T4} sem AST ser aprovado indevidamente pelo Qwen 1.5B no piloto E1 ($N=4$). \\
+Emd.~3 & 2026-11-13 & \texttt{30b5183} & Troca da métrica principal de E2 de ``Total de Erros'' para ``Redução $\text{T1}\to\text{T5}$'' após o piloto simulado de E2. \\
+Emd.~4 & 2026-12-12 & \texttt{2132c6d} & Ampliação de E1 de $N=30$ para $N=70$ (IC 95\% de Wilson com 15 positivos vai até 20,4\%), inclusão de $\text{FP} \le 15\%$ e $\text{P95} \le 30$~s, \emph{warmup} fora da contagem e timeout de 45~s após \texttt{S01} estourar 25~s a frio no teste pequeno ($N=6$). \\
+Emd.~5 & 2026-12-12 & \texttt{2132c6d} & Condição B do protocolo $N=70$ ajustada para receber código-fonte bruto (\texttt{raw\_code}), evitando ablação cega ao código no duelo A vs.\ B. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =====================================================================
+\section{Resultados e Discussão}
+% =====================================================================
+
+\subsection{Custo Computacional Real vs.\ Estimativas Iniciais}
+A Tabela~\ref{tab:custo} confronta as estimativas iniciais de \texttt{va2/flx/flx.md} com a medição real executada pelo script \texttt{va2/sem2/medir\_custo\_e\_falha\_sem2.py} em duas passadas consecutivas (1 fria, 1 aquecida; sem IC por ser medição pontual em máquina única) sobre o áudio real \texttt{explicacao.mp4} (13,7~s) no Acer Aspire~5 (CPU, 7,78~GB RAM, sem GPU).
+
+\begin{table}[ht]
+\centering
+\caption{Custo real medido na máquina-alvo (Acer Aspire 5, CPU sem GPU, 2 passadas) contra a estimativa inicial do \texttt{flx.md}.}
+\label{tab:custo}
+\scriptsize
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Métrica} & \textbf{Estimado (\texttt{flx.md})} & \textbf{Medido (Frio / Aquecido)} & \textbf{Causa da diferença} \\
+\midrule
+Extração AST & $< 1$~s & 0,85~ms / 0,85~ms & Regra determinística instantânea \\
+Tempo Whisper \texttt{small} & 5--20~s (c/ Qwen) & 4,93~s / 3,23~s & Quantização \texttt{int8} em cache local \\
+Tempo Qwen 1.5B & 5--20~s (c/ Whisper) & 24,83~s / 5,25~s & \emph{Cold start} (+19,58~s na 1ª carga) \\
+\textbf{Tempo total} & \textbf{5--20~s} & \textbf{29,76~s / 8,48~s} & Pré-aquecimento elimina espera inicial \\
+Pico RAM Whisper & $\sim$2,0~GB (tabela PyTorch) & 0,85~GB (868,8~MB) & CTranslate2 \texttt{int8} em RAM ($< 50\%$ da est.) \\
+Pico RAM Qwen 1.5B & $\sim$1,5~GB & 1,47~GB (1.501,6~MB) & Próximo ao estimado \\
+\textbf{Pico RAM combinado} & \textbf{$\sim$3,5~GB} & \textbf{2,32~GB / 2,32~GB} & Economia de 1,18~GB frente ao \texttt{flx.md} \\
+Custo financeiro & R\$~0 ($\sim$US\$~0,25 nuvem) & R\$~0 / R\$~0 & Execução 100\% local offline \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Desempenho Experimental (E1) e Simulação de Protocolo (E2)}
+A Tabela~\ref{tab:resultados} reúne todas as execuções rastreáveis aos scripts do repositório, incluindo latências, intervalos de confiança de 95\% de Wilson e vereditos formais. As Figuras~\ref{fig:e1} e~\ref{fig:e2} apresentam, separadamente, o comparativo de ablações de E1 ($N = 30$) e a curva simulada pré-CEP de E2 ($N = 8$ perfis sintéticos).
+
+\begin{table}[ht]
+\centering
+\caption{Resultados por execução, indicando script/JSON fonte, $N$, IC 95\% de Wilson, latência e veredito formal.}
+\label{tab:resultados}
+\scriptsize
+\begin{tabular}{@{}p{2.9cm}p{1.6cm}p{1.7cm}p{1.6cm}p{1.6cm}p{1.2cm}p{1.4cm}@{}}
+\toprule
+\textbf{Condição} & \textbf{$N$ / Fonte} & \textbf{Acurácia [IC 95\%]} & \textbf{FN [IC 95\%]} & \textbf{FP [IC 95\%]} & \textbf{Lat.\ (s)} & \textbf{Veredito} \\
+\midrule
+E1 Piloto Qwen Real & 4 (\texttt{piloto\_e1}) & 75,0\% (T4 falhou) & 0,0\% (0/3) & 100\% (T4 s/ AST) & 2,45--6,81 & Motivou Gate \\
+\midrule
+E1 Determ.\ Completo & 30 (\texttt{e1\_res.}) & 100\% [88,6--100] & 0,0\% [0--20,4] & 0,0\% [0--20,4] & 0,0007 & Inconclusivo* \\
+E1 Determ.\ Sem AST & 30 (\texttt{e1\_res.}) & 86,7\% [70,3--94,7] & 0,0\% [0--20,4] & 26,7\% [10,9--52,0] & 0,0004 & FP elevado \\
+E1 Determ.\ Regex & 30 (\texttt{e1\_res.}) & 63,3\% [45,5--78,1] & 33,3\% [15,2--58,3] & 40,0\% [19,8--64,3] & 0,0001 & Contrariada \\
+\midrule
+E1 Qwen 1.5B (A)$^\dagger$ & 6 (\texttt{sem3}) & 83,3\% [43,6--97,0] & 0,0\% [0--56,1] & 33,3\% [6,1--79,2] & 13,42 méd. & Inconclusivo \\
+E1 Qwen 1.5B (B)$^\dagger$ & 6 (\texttt{sem3}) & 83,3\% [43,6--97,0] & 0,0\% [0--56,1] & 33,3\% [6,1--79,2] & 9,47 méd. & Inconclusivo \\
+E1 Piso Regex (C) & 6 (\texttt{sem3}) & 33,3\% [9,7--70,0] & 66,7\% [20,8--93,9] & 66,7\% [20,8--93,9] & 0,001 & Contrariada \\
+\midrule
+E2 Protocolo (Simulação pré-CEP, \texttt{e2\_results.json}) & 8 sint.\ (\texttt{seed=42}) & \multicolumn{4}{p{6.1cm}}{Redução $\text{T1}\to\text{T5}$: \textbf{Com Extensão} 78,1\% (faixa 40\%--100\%) vs.\ \textbf{Sem Extensão} 20,0\% (0\%--50\%) = $+58,1$~pp · Evasão 15,0\% · Tempo extra 12,08~s} & Inconclusivo (sem humanos) \\
+\bottomrule
+\multicolumn{7}{@{}p{12.0cm}@{}}{\tiny Fontes: \texttt{va2/exp/piloto\_e1.py}; \texttt{projeto\_rastro\_cognitivo/results/e1\_results.json} (\texttt{run\_e1\_benchmark.py}); \texttt{va2/sem3/rodar\_teste\_sem3.py}; \texttt{projeto\_rastro\_cognitivo/results/e2\_results.json} (\texttt{run\_e2\_protocol.py}). *Com $N=15$ por classe, o IC 95\% vai até 20,4\%. $^\dagger$Teste pequeno $N=6$ rodado antes das Emendas 4--5 (S01 caiu em fallback local após estourar 25~s e Condição B ainda sem código bruto; o protocolo $N=70$ já usa \texttt{warmup}, timeout 45~s, P95 e Condição B com \texttt{raw\_code}).}
+\end{tabular}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.78\textwidth]{projeto_rastro_cognitivo/figs/e1_ablacao_comparativo.png}
+\caption{Comparativo de ablações do Experimento E1 em modo determinístico local ($N = 30$, \texttt{results/e1\_results.json}).}
+\label{fig:e1}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.78\textwidth]{projeto_rastro_cognitivo/figs/e2_reducao_erros.png}
+\caption{Curva de validação matemática do protocolo intra-sujeito E2 em simulação pré-CEP ($N = 8$ perfis sintéticos, \texttt{seed=42}, \texttt{results/e2\_results.json}; não representa dados de humanos reais).}
+\label{fig:e2}
+\end{figure}
+
+\subsection{Análise de Erros Reais}
+Os testes em hardware real expuseram três modos concretos de falha que orientam diretamente as próximas iterações:
+\begin{enumerate}
+    \item \textbf{Falha dupla em cascata sob ruído de laboratório ($-7$~dB):} aplicando ruído na faixa de voz humana (300--3400~Hz, \texttt{seed=7}) ao áudio real \texttt{explicacao.mp4} em \texttt{medir\_custo\_e\_falha\_sem2.py}, o \texttt{initial\_prompt} da AST preservou o termo ``Singleton'', mas o \emph{faster-whisper small} corrompeu quase toda a frase (\emph{``para evitar''} $\to$ \emph{``para o vitar''}, \emph{``estoure''} $\to$ \emph{``estavear''}). Em cascata, o \emph{Qwen2.5-Coder 1.5B} não se absteve: retornou \texttt{Barrar (0/100)} e alucinou que ``\emph{A função \texttt{Database.\_\_new\_\_} não está definida no AST fornecido}'', embora a AST estivesse íntegra. O comportamento seguro esperado diante de áudio severamente degradado seria sinalizar baixa confiança e pedir regravação.
+    \item \textbf{Falso positivo real em desalinhamento estrutural (\texttt{S05}):} no teste pequeno com o \emph{Qwen 1.5B} real ($N = 6$), quando o aluno deu uma explicação impecável sobre \emph{Singleton} para uma AST de validação de payload (\texttt{validate\_payload}), o modelo local aprovou com \texttt{98/100} tanto na Condição A quanto na B, demonstrando vulnerabilidade de modelos de 1,5B a ``fala tecnicamente bonita'' desconectada do código.
+    \item \textbf{Ruído fonético e lexical em português:} mesmo em áudio limpo (\texttt{va2/tec/tec.md}), o Whisper \texttt{small} transcreveu \emph{``estore''} em vez de \emph{``estoure''}, e o Qwen 1.5B gerou neologismos como \emph{``abrições''} ao redigir feedback em português.
+\end{enumerate}
+
+\subsection{Discussão e Limitações}
+Observamos que o pipeline completo executou em 8,48~s aquecido (29,76~s a frio) com pico de 2,32~GB de RAM em CPU de 8~GB, mantendo custo financeiro zero e privacidade RAM-only. Comparado ao piso Regex (63,3\% em $N=30$ e 33,3\% em $N=6$) e à ablação sem AST (26,7\% de falsos positivos em $N=30$), isso sugere que ancorar a avaliação na AST com tolerância fonética traz ganho substancial sobre regras simples e sobre julgamentos sem contexto estrutural. Contudo, os resultados atuais \textbf{não permitem concluir} que o modelo local de 1,5B já atinja os limiares finais de $\text{FN} \le 10\%$ e $\text{FP} \le 15\%$ em condições reais — visto que o teste pequeno no Qwen real ficou inconclusivo e exibiu falso positivo em \texttt{S05} —, tampouco permitem afirmar ganho de aprendizagem em estudantes humanos.
+
+As principais ameaças à validade e limitações são: (i) E2 é estritamente uma simulação pré-CEP sem participantes reais; (ii) o teste pequeno $N = 6$ rodou antes das Emendas 4--5, enquanto a rodada ampliada $N = 70$ com Condição B justa (\texttt{raw\_code}), \emph{warmup}, P95 e 15 áudios reais sob ruído no Whisper constitui a execução programada no protocolo \texttt{2132c6d}; (iii) a construção autoral dos casos exige checagem por segundo avaliador humano; e (iv) a medição de desempenho foi feita em um único notebook (7,78~GB RAM, sem GPU), com apenas duas passadas (sem intervalo de confiança de latência).
+
+% =====================================================================
+\section{Conclusão}
+% =====================================================================
+
+Retomando as duas contribuições propostas na Introdução: quanto à \textbf{Contribuição~1} (arquitetura Edge AI não-intrusiva na IDE), demonstramos que a extensão \texttt{Rastro Cognitivo v2.1.0} executa extração AST em 0,85~ms e inferência local aquecida em 8,48~s com pico de 2,32~GB de RAM a custo zero, preservando áudio e código exclusivamente em memória RAM local; todavia, o teste real com \emph{Qwen2.5-Coder 1.5B} expôs falso positivo em desalinhamento estrutural (\texttt{S05}) e falha em cascata com alucinação sobre a AST sob ruído forte ($-7$~dB), exigindo travas de abstenção por qualidade acústica e verificação cruzada determinística antes de declarar E1 sustentada. Quanto à \textbf{Contribuição~2} (protocolo de auditoria não-intrusiva com métrica de evasão), o desenho experimental intra-sujeito, o TCLE (Res.\ CNS~510/2016) e a matemática de redução $\text{T1}\to\text{T5}$ encontram-se validados em simulação pré-CEP. Como trabalhos futuros imediatos, executaremos o protocolo E1 ampliado ($N = 70$) com revisão independente do gabarito, incorporaremos detecção de baixa confiança acústica para solicitar regravação em vez de atribuir nota zero, e submeteremos o protocolo E2 ao Comitê de Ética para validação com turmas reais de programação.
+
+% =====================================================================
+\begin{thebibliography}{18}
+
+\bibitem{stackoverflow2024ai}
+Stack Overflow: 2024 Stack Overflow Developer Survey: AI Tools (2024). \url{https://survey.stackoverflow.co/2024/ai}
+
+\bibitem{codswallop2025}
+GideonBear: Codswallop --- VS Code Extension for Comprehension Quizzes on Pasted Code. Visual Studio Marketplace. \url{https://marketplace.visualstudio.com/items?itemName=GideonBear.codswallop}
+
+\bibitem{viva2025}
+Viva: AI-Powered Oral Examinations for Code and Written Work. \url{https://vivaproof.com/}
+
+\bibitem{comprehensiongate2025}
+Hasura: comprehension-gate --- GitHub Action for Pull Request Comprehension Checks. \url{https://github.com/hasura/comprehension-gate}
+
+\bibitem{wermelinger2023copilot}
+Wermelinger, M.: Using GitHub Copilot to Solve Simple Programming Problems. In: Proc.\ 54th ACM Technical Symposium on Computer Science Education (SIGCSE 2023), pp.\ 172--178. ACM (2023). \url{https://doi.org/10.1145/3545945.3569830}
+
+\bibitem{prather2023weird}
+Prather, J., Reeves, B.N., Denny, P., Becker, B.A., Leinonen, J., Luxton-Reilly, A., Powell, G., Finnie-Ansley, J., Santos, E.A.: ``It's Weird That it Knows What I Want'': Usability and Interactions with Copilot for Novice Programmers. ACM Trans.\ Comput.-Hum.\ Interact.\ (TOCHI) \textbf{31}(1), Article 4 (2023). \url{https://doi.org/10.1145/3617367}
+
+\bibitem{prather2023robots}
+Prather, J., Denny, P., Leinonen, J., Becker, B.A., et al.: The Robots Are Here: Navigating the Generative AI Revolution in Computing Education. In: Proc.\ 2023 Working Group Reports on Innovation and Technology in Computer Science Education (ITiCSE-WGR '23). ACM (2023). \url{https://doi.org/10.1145/3623762.3633499}
+
+\bibitem{puryear2022classroom}
+Puryear, B., Sprint, G.: GitHub Copilot in the Classroom: Learning to Code with AI Assistance. Journal of Computing Sciences in Colleges \textbf{38}(1), 37--47 (2022). ACM DL ID: 10.5555/3575618.3575622
+
+\bibitem{andleeb2025chatgpt}
+Andleeb, S., Kantorski, B., Carver, J.: ChatGPT in Introductory Programming: Counterbalanced Evaluation of Code Quality, Conceptual Learning, and Student Perceptions. In: Proc.\ 26th Annual ACM Conference on Cybersecurity and Information Technology Education (SIGCITE 2025). ACM (2025). \url{https://doi.org/10.1145/3769694.3771128}
+
+\bibitem{suh2025programming}
+Suh, J., Lee, K., Lee, J.: Programming Education with ChatGPT: Outcomes for Beginners and Intermediate Students. Education and Information Technologies \textbf{30}, Springer (2025). \url{https://doi.org/10.1007/s10639-025-13542-4}
+
+\bibitem{mcnichols2026studychat}
+McNichols, H., Ikram, F., Lan, A.: The StudyChat Dataset: Analyzing Student Dialogues With ChatGPT in an Artificial Intelligence Course. In: Proc.\ 16th International Learning Analytics and Knowledge Conference (LAK '26). ACM (2026). \url{https://doi.org/10.1145/3785022.3785029}
+
+\bibitem{eghbali2026nlse}
+Eghbali, A., Liu, Z., Pradel, M.: Natural Language-Focused Software Engineering via Code-Documentation Equivalence. Proc.\ ACM Softw.\ Eng.\ (PACMSE / FSE) (2026). Preprint arXiv:2606.22247
+
+\bibitem{nowrin2022speech}
+Nowrin, S., Ord{\'o}{\~n}ez, P., Vertanen, K.: Exploring Motor-Impaired Programmers' Use of Speech Recognition. In: Proc.\ 24th International ACM SIGACCESS Conference on Computers and Accessibility (ASSETS '22). ACM (2022). \url{https://doi.org/10.1145/3517428.3550392}
+
+\bibitem{rosenblatt2017vocalide}
+Rosenblatt, L.: VocalIDE: An IDE for Programming via Speech Recognition (Extended Abstract / SRC). In: Proc.\ 19th International ACM SIGACCESS Conference on Computers and Accessibility (ASSETS '17), pp.\ 417--418. ACM (2017). \url{https://doi.org/10.1145/3132525.3134824}
+
+\bibitem{cong2026grading}
+Cong, L., Hahn, S., Gombert, S., Camus, L., Drachsler, H., Kroehne, U.: Estimating LLM Grading Ability and Response Difficulty in Automatic Short Answer Grading via Item Response Theory. In: Proc.\ 21st Workshop on Innovative Use of NLP for Building Educational Applications (BEA 2026). ACL (2026). \url{https://doi.org/10.18653/v1/2026.bea-1.19}
+
+\bibitem{edwards2004reflection}
+Edwards, S.H.: Using Software Testing to Move Students from Trial-and-Error to Reflection-in-Action. In: Proc.\ 35th SIGCSE Technical Symposium on Computer Science Education (SIGCSE '04), pp.\ 26--30. ACM (2004). \url{https://doi.org/10.1145/971300.971312}
+
+\bibitem{radford2023whisper}
+Radford, A., Kim, J.W., Xu, T., Brockman, G., McLeavey, C., Sutskever, I.: Robust Speech Recognition via Large-Scale Weak Supervision. In: Proc.\ 40th International Conference on Machine Learning (ICML 2023). arXiv:2212.04356 (2023)
+
+\bibitem{hui2024qwen25coder}
+Hui, B., Yang, J., Cui, Z., et al.: Qwen2.5-Coder Technical Report. arXiv:2409.12186 (2024)
+
+\end{thebibliography}
+
+\end{document}

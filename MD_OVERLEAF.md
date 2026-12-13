@@ -94,6 +94,10 @@ git push origin main
 
 O Overleaf compila o PDF automaticamente após o push.
 
+### 4.1. Cópia espelho na pasta da atividade (`projeto-taia`)
+
+Além do push no repositório Overleaf, **sempre salvar uma cópia atualizada do `.tex`** dentro da pasta da atividade correspondente no repositório `projeto-taia` (por exemplo, `va2/artigo/artigo_rastro_cognitivo.tex`) e versioná-la na branch `develop` junto aos demais artefatos.
+
 ### 5. Atualização do artigo vigente
 
 Se o `projeto_N/` vigente **já tiver artigo publicado** e o relatório/resultados
