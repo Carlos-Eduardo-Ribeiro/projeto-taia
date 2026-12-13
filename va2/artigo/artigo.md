@@ -10,7 +10,7 @@
 
 **o artigo base:** **Cong, L., Hahn, S., Gombert, S., Camus, L., Drachsler, H., Kroehne, U. (2026)**, *"Estimating LLM Grading Ability and Response Difficulty in Automatic Short Answer Grading via Item Response Theory"*, BEA 2026 (ACL), DOI [`10.18653/v1/2026.bea-1.19`](https://doi.org/10.18653/v1/2026.bea-1.19), em conjunto com **Edwards, S. H. (2004)**, *"Using Software Testing to Move Students from Trial-and-Error to Reflection-in-Action"*, SIGCSE 2004, DOI [`10.1145/971300.971312`](https://doi.org/10.1145/971300.971312). Cong et al. fornecem o molde de avaliação de corretores baseados em LLM por taxas de acerto, falsos negativos e falsos positivos contra gabarito; Edwards fornece o molde de intervenção reflexiva dentro da IDE.
 
-**o modelo compila:** `artigo_rastro_cognitivo.tex` no projeto Overleaf da disciplina (template Springer LNCS `\documentclass[runningheads]{template_llncs/llncs}` com figuras em `projeto_rastro_cognitivo/figs/` e BibTeX conferido em [referencias.bib](./referencias.bib)).
+**o modelo compila:** `artigo_rastro_cognitivo.tex` publicado no projeto Overleaf da disciplina (commit `aad6700`, template Springer LNCS `\documentclass[runningheads]{template_llncs/llncs}` com figuras em `projeto_rastro_cognitivo/figs/`), com cópia espelho versionada nesta pasta em [artigo_rastro_cognitivo.tex](./artigo_rastro_cognitivo.tex) e BibTeX conferido em [referencias.bib](./referencias.bib).
 
 ---
 
