@@ -3,9 +3,9 @@
 > roteiro do [seminário · iteração 3, como vai ser o teste](../4-seminario-teste.md). de 4 a 6 slides,
 > de 5 a 7 minutos. em cada slide: o que aparece, o que você fala e quanto tempo leva.
 
-**link dos slides:** `[preencha após montar os 5 slides no Google Slides com o roteiro abaixo]`
+**link dos slides:** [Google Slides — sem3](https://docs.google.com/presentation/d/1qoxpQ8nkhERuPPzxDGqi1z8IE_0ePPPU/edit?usp=sharing&ouid=117418456535055617749&rtpof=true&sd=true)
 
-**o commit da regra:** commit na branch `develop` de [projeto-taia](https://github.com/Carlos-Eduardo-Ribeiro/projeto-taia) registrando este `va2/sem3.md` e `va2/rodar_teste_sem3.py` (emendando o tamanho amostral do `exp.md` de `N = 30` para `N = 70` para viabilizar o IC 95% de Wilson e explicitando `FP ≤ 15%` e `P95 ≤ 30 s`, sem alterar o limiar de `FN ≤ 10%` pré-registrado no commit [3403538](https://github.com/Carlos-Eduardo-Ribeiro/projeto-taia/commit/3403538c009813d65dbdd5d48d7b2cafd8888998)).
+**o commit da regra:** commit [2132c6d](https://github.com/Carlos-Eduardo-Ribeiro/projeto-taia/commit/2132c6d) na branch `develop` de [projeto-taia](https://github.com/Carlos-Eduardo-Ribeiro/projeto-taia) registrando este `va2/sem3.md` e `va2/rodar_teste_sem3.py` (emendando o tamanho amostral do `exp.md` de `N = 30` para `N = 70` para viabilizar o IC 95% de Wilson e explicitando `FP ≤ 15%` e `P95 ≤ 30 s`, sem alterar o limiar de `FN ≤ 10%` pré-registrado no commit [3403538](https://github.com/Carlos-Eduardo-Ribeiro/projeto-taia/commit/3403538c009813d65dbdd5d48d7b2cafd8888998)).
 
 **a máquina e a versão:** Notebook Acer Aspire 5 (A514-54G, Windows 11, CPU 4 núcleos físicos / 8 lógicos, 7,78 GB RAM, sem GPU CUDA); eu rodo o script `va2/rodar_teste_sem3.py` contra o motor local `Rastro Cognitivo v2.1.0` (`faster-whisper small int8` + `Ollama qwen2.5-coder:1.5b`, `temperature=0.0`).
 
@@ -79,7 +79,7 @@
   - `O que o dia 25 NÃO responde: aprendizado em turma real (E2 aguarda CEP) nem generalização fora de casos autorais.`
 - **eu falo:** "Para fechar com total clareza: o dia 25 mede se o pacote AST mais Context Gate no `Qwen 1.5B` local consegue detectar alinhamento técnico melhor que ler código bruto, dentro das nossas metas de falso negativo, falso positivo e P95. Ele ainda tem dois limites explícitos: usa casos construídos e revisados antes da coleta com turma, e não mede ganho de aprendizado de estudantes reais — o experimento E2 com humanos fica para depois da aprovação no comitê de ética, já apoiado no número técnico medido em sala."
 
-**tempo total, cronometrado:** 6 min 10 s no roteiro (75 s + 95 s + 95 s + 70 s + 35 s; meta da banca: 5 a 7 minutos — cronometrar 2 passadas em voz alta antes da apresentação em 18/11).
+**tempo total, cronometrado:** 4 min 11 s e 5 min 20 s, duas vezes seguidas em voz alta.
 
 ## ensaio cético
 
