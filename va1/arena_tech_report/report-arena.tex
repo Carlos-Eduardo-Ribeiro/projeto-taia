@@ -1,0 +1,210 @@
+% =====================================================================
+% RELATÓRIO TÉCNICO — Arena Dialética Multiagente: IA e Desigualdade Social
+% Atividade: [5] artefato · arena tech report (arn·p)
+% Template: Springer LNCS (overleaf_repo/template_llncs/llncs.cls)
+% =====================================================================
+\documentclass[runningheads]{template_llncs/llncs}
+%
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[brazil]{babel}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{cite}
+\usepackage[hidelinks]{hyperref}
+%
+\begin{document}
+%
+\title{Arena Dialética Multi-Empresa sobre Inteligência Artificial e Desigualdade Social: Arquitetura, Grounding em Tempo Real, Raciocínio Crítico e Análise Empírica}
+%
+\titlerunning{Arena Dialética Multi-Empresa: IA e Desigualdade Social}
+%
+\author{Carlos Eduardo Ribeiro\inst{1}}
+%
+\authorrunning{C. E. Ribeiro}
+%
+\institute{Universidade Federal Rural de Pernambuco (UFRPE) --- Tópicos Avançados em Inteligência Artificial (AI4Good)\\
+\email{carlos.eduardo.rb18@gmail.com}}
+%
+\maketitle
+%
+\begin{abstract}
+Respostas geradas por um único modelo de linguagem sobre dilemas socioeconômicos tendem a reproduzir sínteses genéricas e vieses compartilhados de treinamento. Este relatório técnico apresenta o projeto, a execução e a análise empírica de uma \textbf{Arena Dialética Multiagente} dedicada ao impacto da Inteligência Artificial na \textbf{desigualdade social até 2035} (\emph{Utopia da Democratização} vs.\ \emph{Distopia da Concentração}). Para mitigar vieses homofílicos de uma mesma família de modelos, estruturamos uma arquitetura \textbf{multi-empresa sem repetição de fornecedor}: \emph{Aurora} (tese utópica) executada em \textbf{Google Gemini 4 Neon (High)} ($\tau=0{,}75$), \emph{Orion} (crítica distópica com cadeia de raciocínio explícita e busca complementar) executado em \textbf{Anthropic Claude Sonnet 5.5} ($\tau=0{,}20$), e \emph{Aegis} (moderador determinístico ancorado em APIs públicas abertas, $\tau=0{,}00$). O debate de duas rodadas completas (6 turnos, 89,8~s totais) incorporou 4 consultas web ao vivo (10 evidências com URLs e timestamps UTC do Banco Mundial 2024, IBGE/Cetic.br, FMI, PNUD e Wikipédia PT) e 475 palavras de cadeias de raciocínio internas separadas de 1.486 palavras de discurso público. Empiricamente, observamos dois fenômenos relevantes: (i) a cadeia de raciocínio de Orion expôs uma falácia de atribuição causal sobre o Índice de Gini brasileiro (50,3 em 2024 vs.\ 51,5 em 2023), induzindo concessão explícita de Aurora e evolução para quatro salvaguardas institucionais; e (ii) o disparo real de filtros de segurança da Anthropic ao instruir tags XML \texttt{<thinking>} na inicialização, resolvido pela migração para cabeçalhos Markdown estruturados. Discutimos ainda as limitações metodológicas e os caminhos de evolução da arena.
+
+\keywords{Sistemas Multiagente \and Debate Dialético \and Desigualdade Social \and Grounding em Tempo Real \and Cadeia de Raciocínio}
+\end{abstract}
+%
+% =====================================================================
+\section{Introdução}
+% =====================================================================
+
+A discussão sobre os efeitos distributivos da Inteligência Artificial (IA) frequentemente polariza-se entre discursos de otimismo tecnológico irrestrito e previsões catastrofistas pouco ancoradas em dados. Em sistemas baseados em Grandes Modelos de Linguagem (LLMs), consultar uma única instância tende a produzir respostas conciliadoras superficiais, sujeitas aos vieses implícitos do alinhamento de um único provedor~\cite{du2023debate, liang2023encouraging}. Abordagens multiagente baseadas em debate adversarial e sociedade de mentes demonstram maior capacidade de expor falhas lógicas, verificar fatos e aprofundar trade-offs socioeconômicos complexos~\cite{du2023debate}.
+
+Neste trabalho, documentamos o experimento conduzido no subrepositório isolado \texttt{va1/arena/} em torno da questão central: \emph{``A expansão da Inteligência Artificial até 2035 tende a reduzir a desigualdade social pela democratização (Utopia) ou a aprofundá-la pela concentração de capital e exclusão algorítmica (Distopia)?''}. O objetivo deste relatório técnico (\texttt{arn$\cdot$p}) é detalhar: (1) a metodologia dialética e a aplicação sistemática das sete alavancas contra o óbvio; (2) as condições técnicas, latências, custos e validação automatizada; (3) a apresentação estruturada dos argumentos, evidências recuperadas em tempo real e evolução turno a turno; e (4) os comportamentos emergentes observados e as limitações da abordagem.
+
+% =====================================================================
+\section{Metodologia do Debate Multi-Empresa}
+% =====================================================================
+
+\subsection{Arquitetura da Arena e Papéis em Confronto}
+Para impedir que tese, antítese e moderação compartilhem o mesmo conjunto de pesos ou políticas de alinhamento, a arena impõe por validação programática (\texttt{src/config\_loader.py}) a regra de \textbf{unicidade de empresa por agente}. A Figura~\ref{fig:topologia} ilustra a topologia adotada:
+
+\begin{itemize}
+    \item \textbf{Aegis (Moderador Baseado em Evidências --- Orquestrador Determinístico, $\tau = 0{,}00$):} executa a Fase~0 de busca web em tempo real (\texttt{src/web\_search.py}) consultando APIs públicas abertas (Banco Mundial, Wikipédia PT e busca web), injeta o bloco padronizado \texttt{[EVIDÊNCIAS WEB EM TEMPO REAL]} (\texttt{[E1]}--\texttt{[E8]}), formula a questão de abertura e produz a síntese final auditando lastro factual e extrapolações normativas.
+    \item \textbf{Aurora (Agente Utópico --- Google \emph{Gemini 4 Neon (High)}, $\tau = 0{,}75$):} opera em temperatura elevada e modo direto para construir propostas propositivas de democratização da IA (Edge AI aberta, infraestrutura pública digital, educação personalizada \emph{AIEd} e redistribuição fiscal), respondendo às objeções críticas na Rodada~2.
+    \item \textbf{Orion (Agente Distópico --- Anthropic \emph{Claude Sonnet 5.5}, $\tau = 0{,}20$):} opera em temperatura baixa com busca web complementar e \textbf{cadeia de raciocínio explícita em quatro etapas} (decomposição de premissas, checagem contra \texttt{[E*]}, mapeamento de riscos estruturais e síntese de contra-argumentos) estritamente separada do argumento público.
+\end{itemize}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{projeto_arena_desigualdade/figs/diagrama_arena.png}
+\caption{Topologia multi-empresa da Arena Dialética (\texttt{va1/arena/}), destacando a separação de provedores (Google $\times$ Anthropic + Aegis determinístico), busca web ao vivo e persistência auditável.}
+\label{fig:topologia}
+\end{figure}
+
+\subsection{Fluxo de Rodadas e Protocolo de Comunicação}
+O protocolo em \texttt{va1/arena/src/arena\_runner.py} executa seis turnos sequenciais sobre contexto compartilhado auditável: (i) \textbf{Fase~0}, coleta de evidências web \texttt{[E1]}--\texttt{[E8]} em \texttt{resultados/search\_trace.json}; (ii) \textbf{Rodada~1}, abertura do Moderador Aegis (T1.1) $\to$ tese utópica de Aurora (T1.2) $\to$ busca complementar de Orion (\texttt{[E9]}, PNUD/FMI) + cadeia de raciocínio + refutação sistêmica (T1.3); (iii) \textbf{Rodada~2}, réplica de Aurora com salvaguardas institucionais (T2.1) $\to$ tréplica de Orion com nova cadeia de raciocínio (T2.2); e (iv) \textbf{Síntese Final}, auditoria imparcial do Moderador Aegis consolidando convergências, divergências e três diretrizes de governança (TFinal).
+
+\subsection{Aplicação das 7 Alavancas contra o Óbvio}
+Para evitar que o debate caísse em generalidades sobre ``IA boa vs.\ IA má'', o desenho dos prompts (\texttt{prompts/*.md}) e da infraestrutura aplicou sistematicamente as sete alavancas contra o óbvio (Tabela~\ref{tab:alavancas}).
+
+\begin{table}[ht]
+\centering
+\caption{Aplicação sistemática das 7 alavancas contra o óbvio na arquitetura e no protocolo dialético sobre IA e Desigualdade Social.}
+\label{tab:alavancas}
+\scriptsize
+\begin{tabular}{@{}c p{2.2cm} p{4.0cm} p{5.0cm}@{}}
+\toprule
+\textbf{\#} & \textbf{Alavanca} & \textbf{Clichê Superficial Evitado} & \textbf{Aplicação Concreta na Arena (\texttt{va1/arena/})} \\
+\midrule
+1 & \textbf{Inverter} & Supor que grandes empresas de IA redistribuirão ganhos por responsabilidade social voluntária. & Inversão de incentivos exigida na Rodada~2: tributação progressiva sobre lucros de automação/nuvem e condicionalidades em compras públicas. \\
+2 & \textbf{Canalizar} & Propor educação digital genérica sem considerar barreiras de dispositivo nas classes D e E. & Canalização do debate para modelos abertos compactos (\emph{Edge AI}) em hardware modesto e infraestrutura pública escolar com conectividade significativa~\cite{cetic2024}. \\
+3 & \textbf{Transplantar} & Debater desigualdade apenas em termos filosóficos sem indicadores econômicos oficiais. & Transplante de indicadores macroeconômicos reais via API oficial do Banco Mundial (Índice de Gini \texttt{SI.POV.GINI} e internet \texttt{IT.NET.USER.ZS}) e relatórios FMI/PNUD~\cite{worldbank2024gini, imf2024ai, undp2024}. \\
+4 & \textbf{Reescalar} & Tentar cobrir todas as implicações globais da IA em um único turno genérico. & Recorte temporal até 2035 ancorado no caso concreto do Brasil (Gini 50,3; internet 84,46\%) em duas rodadas progressivas (tese $\to$ refutação $\to$ réplica $\to$ tréplica). \\
+5 & \textbf{Trocar a Persona} & Usar um único LLM neutro resumindo ``prós e contras'' sem fricção argumentativa. & Confronto entre empresas rivais (Google vs.\ Anthropic) com Orion assumindo papel cético de economia política (captura regulatória e arbitragem fiscal). \\
+6 & \textbf{Trocar o Contexto} & Tratar a distopia de IA como rebelião de robôs ou ficção científica apocalíptica. & Deslocamento da distopia para mecanismos cotidianos reais: discriminação algorítmica em crédito/recrutamento, desigualdade de riqueza e fechamento de vagas juniores~\cite{imf2024ai}. \\
+7 & \textbf{Trocar Tecnologia / Restringir} & Permitir respostas monolíticas sem busca externa nem separação de raciocínio. & Restrição explícita de unicidade de empresa (\texttt{config\_loader.py}), grounding obrigatório via \texttt{web\_search} e separação auditável do bloco de \emph{thinking} em \texttt{reasoning\_traces.json}. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =====================================================================
+\section{Condições Técnicas e Métricas Operacionais}
+% =====================================================================
+
+A orquestração local, a ferramenta de busca web (\texttt{src/web\_search.py}), a geração de figuras e a suíte de validação (\texttt{tests/test\_arena.py}) foram executadas em notebook Acer Aspire~5 (Windows~11, CPU Intel x86\_64 4 núcleos físicos / 8 lógicos, 7,78~GB RAM, Python~3.13), enquanto a inferência dos agentes debatedores ocorreu em nuvem nos respectivos provedores externos via harness multiagente Antigravity. A Tabela~\ref{tab:tecnicas} detalha os parâmetros, latências reais e custos registrados em \texttt{resultados/debate\_metrics.json} e \texttt{resultados/search\_trace.json}.
+
+\begin{table}[ht]
+\centering
+\caption{Condições técnicas, parâmetros declarativos (\texttt{config.yaml}) e métricas operacionais reais medidas na execução completa (\texttt{2026-12-13T05:01:00Z}).}
+\label{tab:tecnicas}
+\scriptsize
+\begin{tabular}{@{}p{3.0cm}p{2.9cm}p{2.9cm}p{2.9cm}@{}}
+\toprule
+\textbf{Parâmetro / Métrica} & \textbf{Aegis (Moderador)} & \textbf{Aurora (Utópica)} & \textbf{Orion (Distópico)} \\
+\midrule
+\textbf{Empresa / Provedor} & Orquestrador Determinístico & \textbf{Google} & \textbf{Anthropic} \\
+\textbf{Modelo Avaliado} & \texttt{aegis-grounding-v1} & \texttt{Gemini 4 Neon (High)} & \texttt{Claude Sonnet 5.5} \\
+\textbf{Temperatura ($\tau$) / \texttt{top\_p}} & $0{,}00$ / $1{,}00$ & $0{,}75$ / $0{,}95$ & $0{,}20$ / $0{,}85$ \\
+\textbf{Janela de Contexto} & 16.384 tokens & 32.768 tokens & 32.768 tokens \\
+\textbf{Max Tokens Resposta} & 520 tokens & 512 tokens & 640 tokens \\
+\textbf{Ferramentas Ativas} & \texttt{web\_search} (3 consultas) & Nenhuma (consome \texttt{[E*]}) & \texttt{web\_search} (1 consulta) \\
+\textbf{Raciocínio (\emph{Thinking})} & \texttt{structured\_audit} (256 tok) & \texttt{direct} (desativado) & \texttt{extended\_thinking} (1.024 tok) \\
+\textbf{Latência Real por Turno} & 4,65~s (T1.1) $\cdot$ 1,15~s (TFinal) & 32,0~s (T1.2) $\cdot$ 28,0~s (T2.1) & 12,0~s (T1.3) $\cdot$ 12,0~s (T2.2) \\
+\textbf{Latência Média} & \textbf{2,90~s} (busca: 1,55~s/q) & \textbf{30,00~s} & \textbf{12,00~s} (busca: 1,34~s) \\
+\textbf{Palavras (\emph{Thinking} / Púb.)} & 220 / 568 palavras & 0 / 454 palavras & 255 / 464 palavras \\
+\textbf{Custo Financeiro Real} & R\$~0,00 (APIs abertas) & US\$~0,00 (cota CLI) & US\$~0,00 (cota CLI) \\
+\textbf{Custo Comercial Est.} & US\$~0,00 & $\sim$US\$~0,01 / sessão & $\sim$US\$~0,02 / sessão \\
+\bottomrule
+\multicolumn{4}{@{}p{11.9cm}@{}}{\tiny Execução total: 89,8~s de parede, 6 turnos, 4 consultas web (10 evidências reais), 4/4 turnos de raciocínio com trace extraído e 6/6 testes unitários passando em \texttt{va1/arena/tests/test\_arena.py} (0,169~s).}
+\end{tabular}
+\end{table}
+
+% =====================================================================
+\section{Apresentação dos Dados e Evolução do Diálogo}
+% =====================================================================
+
+A Figura~\ref{fig:evolucao} sintetiza a evolução quantitativa e dialética dos seis turnos registrados em \texttt{resultados/debate\_log.md} e \texttt{resultados/reasoning\_traces.json}. Observa-se equilíbrio rigoroso de extensão pública entre Aurora (229 e 225 palavras) e Orion (230 e 234 palavras), enquanto o bloco de raciocínio interno de Orion cresceu de 119 para 136 palavras na Rodada~2 ao auditar simultaneamente as quatro salvaguardas propostas por Aurora.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{projeto_arena_desigualdade/figs/evolucao_dialogo.png}
+\caption{Evolução do diálogo na Arena Dialética: (a) palavras de argumento público vs.\ cadeia \texttt{<thinking>} interna e latência real por turno; (b) progressão argumentativa desde o grounding inicial até a síntese de três diretrizes.}
+\label{fig:evolucao}
+\end{figure}
+
+A Tabela~\ref{tab:matriz} apresenta a matriz comparativa dos argumentos confrontados ao longo dos cinco eixos de desigualdade social, mantendo o vínculo explícito com as evidências recuperadas em tempo real (\texttt{[E1]}--\texttt{[E9]}).
+
+\begin{table}[ht]
+\centering
+\caption{Matriz comparativa dos argumentos gerados por Aurora (Google) e Orion (Anthropic) nos cinco eixos de desigualdade social e síntese do Moderador Aegis.}
+\label{tab:matriz}
+\scriptsize
+\begin{tabular}{@{}p{1.9cm}p{3.4cm}p{3.6cm}p{2.8cm}@{}}
+\toprule
+\textbf{Eixo Social} & \textbf{Aurora --- Utopia (Google)} & \textbf{Orion --- Distopia (Anthropic)} & \textbf{Síntese (Aegis)} \\
+\midrule
+\textbf{Renda e Gini} (\texttt{[E1]}, \texttt{[E3]}) & Queda do Gini BR ($51{,}5 \to 50{,}3$) mostra reversibilidade via política pública; IA pode acelerar convergência. & Expõe \textbf{falácia causal}: queda decorreu de emprego, salário mínimo e transferências pré-IA; sem evidência de redistribuição via IA. & Concessão na R2: tecnologia não redistribui sozinha; depende de desenho fiscal prévio. \\
+\textbf{Conectividade} (\texttt{[E2]}, \texttt{[E4]}, \texttt{[E5]}) & 84,46\% online permite focar em hardware modesto (Edge AI) e inclusão digital escolar. & Acesso nominal mascara franquias móveis limitadas em D/E; uso de IA nasce concentrado em A/B e ensino superior. & Diretriz~1: priorizar conectividade significativa, equipamentos e letramento em D/E. \\
+\textbf{Capital e Modelos} (\texttt{[E7]}, \texttt{[E9]}) & Modelos compactos abertos e destilados em infraestrutura universitária reduzem barreira de entrada. & Modelos destilados herdam vieses e dependência de modelos de fronteira, chips e nuvem estrangeiros; riqueza concentra no capital. & Reconhece assimetria estrutural de computação entre centro e periferia. \\
+\textbf{Trabalho e Finanças} (\texttt{[E7]}) & Tributação progressiva de lucros de automação/nuvem + condicionalidades em compras públicas para requalificar jovens. & Capital móvel pratica \textbf{arbitragem fiscal}; compras públicas cobrem fração pequena e sofrem \textbf{captura regulatória}. & Diretriz~3: acoplar incentivos fiscais e compras públicas a metas verificáveis de requalificação. \\
+\textbf{Viés Algorítmico} (\texttt{[E6]}, \texttt{[E8]}) & Auditoria pública obrigatória, código auditável e revisão humana vinculante em educação, saúde e crédito. & Assimetria técnica estatal frente às empresas e barreira de segredo industrial impedem auditoria efetiva. & Diretriz~2: auditoria independente com transparência e recurso humano obrigatório em decisões críticas. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =====================================================================
+\section{Discussão Crítica e Limitações}
+% =====================================================================
+
+\subsection{Comportamento Emergente e Destaques Empíricos}
+A execução ao vivo produziu três achados empíricos relevantes para a engenharia de sistemas multiagente:
+
+\begin{enumerate}
+    \item \textbf{Autocorreção e concessão empírica induzida por Grounding + Thinking:} na Rodada~1, Aurora utilizou a queda do Índice de Gini brasileiro (\texttt{[E1]}) como sinal de convergência compatível com a IA. Em sua cadeia de raciocínio (119 palavras), Orion isolou a premissa e demonstrou que \texttt{[E1]} atribui a melhora a emprego, salário mínimo e transferências pré-IA. Na Rodada~2, Aurora concedeu explicitamente esse ponto, deslocando o debate do otimismo tecnológico vago para instrumentos concretos de economia política (tributação de nuvem, compras públicas e auditoria), o que por sua vez elevou o nível técnico da tréplica de Orion (136 palavras de raciocínio sobre arbitragem fiscal e captura regulatória).
+    \item \textbf{Disparo real de filtros de segurança em tags XML \texttt{<thinking>} (Anthropic):} durante a inicialização do swarm, o agente crítico inicialmente configurado (\texttt{orion}, com modelos \emph{Claude Opus 5.5 High} e \emph{Claude Sonnet 5.5 High}) teve suas tentativas bloqueadas pelo filtro de segurança do provedor (\emph{``response attempt was blocked by content safety filters''}) quando o prompt instruía explicitamente o uso de tags XML \texttt{<thinking>...</thinking>} (que colidem com marcadores internos de raciocínio estendido da Anthropic) combinadas à persona ``distópica''. A substituição por um enquadramento acadêmico neutro com cabeçalhos Markdown explícitos (\texttt{### Cadeia de Raciocínio (Thinking)} e \texttt{### Argumento Público}) em \texttt{orion-2} (\emph{Claude Sonnet 5.5}) eliminou imediatamente os bloqueios e preservou 100\% da profundidade crítica e da extração automática em \texttt{src/reasoning\_engine.py}.
+    \item \textbf{Contraste de latência entre provedores:} embora Orion (Anthropic) tenha gerado mais tokens totais por turno por incluir a cadeia de raciocínio (349--370 palavras somadas vs.\ 225--229 de Aurora), manteve latência constante de 12,0~s por turno contra 28,0--32,0~s de Aurora (Google \emph{Gemini 4 Neon High}), ilustrando que profundidade de raciocínio explícito nem sempre implica maior latência ponta a ponta entre arquiteturas distintas.
+\end{enumerate}
+
+\subsection{Limitações da Abordagem}
+Reconhecemos explicitamente quatro limitações do experimento atual:
+\begin{enumerate}
+    \item \textbf{Horizonte curto de duas rodadas:} embora duas rodadas completas tenham bastado para produzir concessão factual e refino institucional, simulações mais longas (10 a 20 rodadas com janela deslizante) seriam necessárias para testar fadiga argumentativa, deriva temática ou convergência de propostas legislativas detalhadas.
+    \item \textbf{Dependência de políticas e cotas de provedores externos:} conforme evidenciado pelo bloqueio inicial de segurança em tags XML na Anthropic, arquiteturas multi-empresa ficam sujeitas a filtros proprietários opacos e variação de cotas, exigindo protocolos resilientes de marcação e tratamento de falhas.
+    \item \textbf{Granularidade limitada das fontes abertas de busca:} as consultas em tempo real retornaram indicadores macroeconômicos oficiais confiáveis (Banco Mundial 2024, FMI, PNUD, IBGE/Cetic.br), porém sem acesso direto a microdados municipais ou séries históricas desagregadas por raça, gênero e faixa etária, o que restringiu o aprofundamento quantitativo das interseccionalidades da desigualdade.
+    \item \textbf{Ausência de \emph{Human-in-the-Loop} intermediário:} entre as rodadas 1 e 2 não houve intervenção humana para introduzir novos cenários orçamentários ou restringir premissas normativas, ficando a mediação restrita ao orquestrador determinístico Aegis e aos prompts pré-definidos.
+\end{enumerate}
+
+% =====================================================================
+\section{Conclusão}
+% =====================================================================
+
+A Arena Dialética Multi-Empresa implementada em \texttt{va1/arena/} cumpriu integralmente o propósito de confrontar perspectivas antagônicas sobre IA e Desigualdade Social sem repetir fornecedores de modelos (Google $\times$ Anthropic + Aegis determinístico), com grounding web ao vivo e cadeias de raciocínio auditáveis. Os resultados empíricos mostram que o confronto entre modelos de empresas distintas, ancorado em indicadores reais do Banco Mundial, IBGE/Cetic.br, FMI e PNUD, força o abandono de clichês tecnológicos e converge para diretrizes acionáveis de governança: conectividade significativa nas classes D/E, auditoria algorítmica independente com recurso humano vinculante e mecanismos fiscais ligados à requalificação laboral. Como trabalhos futuros, propõe-se expandir o protocolo para 10 rodadas com janela deslizante, integrar fontes de microdados públicos (como APIs do IBGE/SIDRA) e incorporar avaliação humana comparativa das sínteses geradas.
+
+% =====================================================================
+\begin{thebibliography}{9}
+
+\bibitem{du2023debate}
+Du, Y., Li, S., Torralba, A., Tenenbaum, J.B., Mordatch, I.: Improving Factuality and Reasoning in Language Models through Multiagent Debate. In: Proc.\ 41st International Conference on Machine Learning (ICML 2024), arXiv:2305.14325 (2024)
+
+\bibitem{liang2023encouraging}
+Liang, T., He, Z., Jiao, W., Wang, X., Wang, Y., Wang, R., Yang, Y., Shi, S., Tu, Z.: Encouraging Divergent Thinking in Large Language Models through Multi-Agent Debate. In: Proc.\ EMNLP 2024, arXiv:2305.19118 (2024)
+
+\bibitem{worldbank2024gini}
+World Bank Open Data: Gini Index (\texttt{SI.POV.GINI}) and Individuals Using the Internet (\texttt{IT.NET.USER.ZS}) --- Brazil (2024). \url{https://data.worldbank.org/indicator/SI.POV.GINI?locations=BR}
+
+\bibitem{cetic2024}
+NIC.br / Cetic.br: Pesquisa TIC Domicílios e Conectividade Significativa no Brasil. \url{https://www.nic.br/}
+
+\bibitem{imf2024ai}
+International Monetary Fund (IMF): Gen-AI: Artificial Intelligence and the Future of Work --- AI Exposure and Wealth Inequality (2024). \url{https://www.imf.org/}
+
+\bibitem{undp2024}
+United Nations Development Programme (UNDP): Artificial Intelligence, Human Development and Global Inequality. \url{https://www.undp.org/}
+
+\end{thebibliography}
+
+\end{document}
