@@ -139,6 +139,7 @@
 | Falha real em ruído (`-7 dB`) | Whisper `"para o vitar"` → Qwen **`Barrar (0/100)`** alucinando sobre `Database.__new__` | `va2/sem2/medir_custo_e_falha_sem2.py` |
 | Simulação pré-CEP E2 (`N = 8` sint.) | Redução **`78,1%` vs `20,0%`** (`+58,1 pp`), evasão **`15%`**, **`+12,08 s`** *(sem humanos)* | `results/e2_results.json` |
 
-**Tempos cronometrados nos 2 ensaios da fala de 4 min (preencha após treinar):**
-- Ensaio 1: `[__ min __ s]`
-- Ensaio 2: `[__ min __ s]`
+**Tempos cronometrados nos 2 ensaios da fala (em voz alta):**
+- Ensaio 1: `5 min 22 s`
+- Ensaio 2: `6 min 24 s`
+*(Nota de banca: como a visita dura ~10 min, enxugar ~1 min na fala ao vivo garante 3 min completos para a banca testar o `demo_banca.py` sozinha e 3 min para perguntas.)*
