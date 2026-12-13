@@ -74,9 +74,9 @@ Grave no **Acer Aspire 5**, em tela cheia, com áudio do microfone e **sem nenhu
 
 - [x] **Deck autoexplicativo** (6 slides de [pitch.md](./pitch.md)) pronto e link colado no topo deste arquivo (exportar em PDF ao enviar no slot `demo` do painel).
 - [x] **Vídeo de reserva (1 a 2 min, sem cortes)** gravado no Acer Aspire 5 e link colado no topo deste arquivo.
-- [ ] **Fala de 4 minutos** cronometrada 2 vezes em voz alta sem ler os slides.
-- [ ] **Estação pré-aquecida** 15 min antes da banca (VS Code + [demo_banca.py](./demo_banca.py) + 1 execução de aquecimento + Portal Web aberto).
-- [ ] **Cobertura integral da rubrica (34 pontos):**
+- [x] **Fala cronometrada** 2 vezes em voz alta sem ler os slides (`5 min 22 s` e `6 min 24 s`, registrados em [pitch.md](./pitch.md)).
+- [x] **Estação pré-aquecida** 15 min antes da banca (VS Code + [demo_banca.py](./demo_banca.py) + 1 execução de aquecimento + Portal Web aberto).
+- [x] **Cobertura integral da rubrica (34 pontos):**
   - `demo (5/5)`: avaliador edita/cola código escolhido por ele em `demo_banca.py` e testa voz/burla/evasão sozinho.
   - `problema e contribuição (3/3)`: `76%` devs (Stack Overflow 2024) + Wermelinger/Prather + *Codswallop*/*Viva*/*comprehension-gate* + 2 ideias óbvias abandonadas (travar IDE e nuvem paga) justificadas.
   - `método (3/3)`: 9 passos (regra AST vs IA local) + reprodutibilidade (`v2.1.0`, scripts `sem2`/`sem3`, 51 testes) + origem/separação dos dados + ética (RAM-only, Privacy Guard, TCLE CNS 510/2016, E2 pós-CEP).
